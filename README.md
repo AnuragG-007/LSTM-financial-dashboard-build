@@ -1,142 +1,148 @@
+<div align="center">
 
-# 📈 Financial Time Series Forecasting using Bi-LSTM
+# 📈 QuantMind Alpha
 
-> **End-to-end sequence modeling system for financial time series using Bidirectional LSTM and a production-ready inference backend**
+**Financial time-series forecasting dashboard • Bi-LSTM research • Interactive prediction visualizations**
 
-This project implements a **complete financial time-series forecasting pipeline**, focusing on correct sequence modeling, feature engineering, and real-world inference deployment.
+![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Recharts](https://img.shields.io/badge/Charts-Recharts-22B5BF)
+![FastAPI](https://img.shields.io/badge/Backend_API-FastAPI-009688)
 
-The goal of the project is **not trading or profit prediction**, but to study how deep sequence models behave on **noisy, non-stationary financial data** and how such models can be deployed as reliable backend services.
+[Live demo](https://stock-pred-lstm.vercel.app) · [Architecture](#architecture) · [Getting started](#getting-started)
 
----
+</div>
 
-## 🚀 Project Overview
+## Overview
 
-Given a rolling window of **historical market data**, the system predicts the **short-term future behavior** of financial instruments using a **Bidirectional LSTM (Bi-LSTM)** model.
+QuantMind Alpha is an interactive financial forecasting terminal for exploring historical market data, multi-day model predictions and technical indicators. It is the frontend of a broader sequence-modeling project investigating how Bidirectional LSTM models behave on noisy, non-stationary financial time series.
 
-The project covers the full ML lifecycle:
-- Data collection & preprocessing
-- Feature engineering
-- Sequence modeling with Bi-LSTM
-- Evaluation on unseen temporal splits
-- Deployment via FastAPI for real-time inference
+The project is an experiment in ML inference integration and data visualization — not an automated trading system. This repository contains the Next.js dashboard and its API contracts; the Python training pipeline, model weights and FastAPI server are maintained outside this repository.
 
----
+## Core features
 
-## 🧠 Modeling Approach
+- Ticker-based lookup with loading and error states.
+- Historical prices (60-day request) and a configurable **1–7 day forecast horizon**.
+- Distinct historical and predicted series with optional upper/lower forecast bands.
+- RSI (14 periods) and MACD (12/26 EMA difference) calculated from historical price data in the client.
+- Summary dashboard displaying current and forecast prices, model-provided signals, volatility and indicator values.
+- Hypothetical outcome simulator driven by the selected forecast's percentage change.
+- Educational indicator reference page.
 
-### Why Sequence Models?
-Financial data is sequential, noisy, and temporally dependent. Classical regression models fail to capture long-term dependencies and non-linear temporal patterns.
+## Architecture
 
-### Why Bi-LSTM?
-- LSTM networks model long-range temporal dependencies
-- Bidirectional LSTM improves temporal feature extraction during training by learning from both past and future context within fixed windows
-
-> Note: Bidirectionality is used during training only. Inference relies strictly on past data.
-
----
-
-## 🧩 Data Collection & Feature Engineering
-
-### Data Sources
-- Historical OHLC market data fetched programmatically
-- External APIs used to ensure reliable data access in deployment environments
-
-### Feature Engineering
-- Sliding-window sequence generation
-- Normalization for stable training
-- Temporal train/validation/test splits to prevent data leakage
-
-The dataset includes assets with diverse behaviors:
-- Trending equities
-- Stable large-cap stocks
-- Highly volatile instruments (e.g., cryptocurrencies)
-
----
-
-## 🧠 Sequence Modeling Pipeline
-
-```
-Market Data
-   ↓
-Feature Engineering & Scaling
-   ↓
-Sliding Window Generation
-   ↓
-Bi-LSTM Training
-   ↓
-Model Evaluation
-   ↓
-Saved Model Artifact
-   ↓
-FastAPI Inference Service
-   ↓
-JSON Forecasts
+```mermaid
+flowchart LR
+    User["Ticker and forecast horizon"] --> UI["Next.js dashboard"]
+    UI -->|"GET /api/prediction"| Service["External inference API"]
+    UI -->|"GET /api/price/history"| Service
+    UI -->|"GET /api/price/forecast"| Service
+    Service -->|JSON| UI
+    UI --> Charts["Historical / forecast series and RSI / MACD"]
+    UI --> HUD["Forecast summary"]
+    UI --> Sim["Hypothetical outcome simulator"]
 ```
 
----
+The frontend requests prediction metadata and a synchronized historical/forecast series. Derived chart indicators run locally, keeping the presentation layer separate from external model inference.
 
-## 📊 Evaluation Strategy
+## ML research context
 
-Model evaluation focuses on **temporal consistency and generalization**, not just raw accuracy.
+The broader project is documented as a Bi-LSTM forecasting pipeline using historical market observations, feature scaling, sliding-window sequences and temporal splits. A bidirectional recurrent network can encode both directions within an observed input window; both directions must remain restricted to information available at prediction time to avoid leakage.
 
-### Metrics Used
-- Mean Squared Error (MSE)
-- Mean Absolute Error (MAE)
-- Directional accuracy
+```text
+Historical observations → engineered features → scaling and sequences
+    → Bi-LSTM training and temporal evaluation → saved model → inference API
+```
 
-### Baseline Comparison
-- Naive moving-average predictors
+The UI does not train or execute the model. The existing project documentation describes TensorFlow/Keras, FastAPI, historical market data, and evaluation with MSE, MAE and directional accuracy. The training artifacts, evaluation tables and backend implementation are not checked into this repository, so this README does not report numerical model performance or claim baseline outperformance.
 
-The Bi-LSTM demonstrates improved performance over baselines in stable regimes, with expected degradation during high-volatility periods.
+## Frontend engineering
 
----
+| Component | Responsibility |
+| --- | --- |
+| [Dashboard](app/page.tsx) | Fetches the prediction payload and manages ticker, loading, errors and forecast horizon |
+| [Price chart](components/price-chart.tsx) | Fetches historical and forecast series; aligns timeline and computes RSI/MACD |
+| [Heads-up display](components/heads-up-display.tsx) | Displays forecast endpoint and market/model indicators |
+| [Hypothetical simulator](components/profit-simulator.tsx) | Calculates scenario value using model-predicted change |
+| [Indicator reference](app/metric-info/page.tsx) | Explains indicator definitions and model signal interpretation |
 
-## ⚙️ Backend & Inference
+### API contract
 
-The trained model is served using a **FastAPI backend**, enabling:
+The external API base URL is configured using `NEXT_PUBLIC_API_URL`.
 
-- Real-time forecasting via REST APIs
-- Clean JSON-based responses
-- Easy integration with dashboards or downstream services
+| Method | Path | Expected data |
+| --- | --- | --- |
+| GET | `/api/prediction?ticker=...` | Current/target price, predicted change, signal, RSI, MACD, volatility, forecastData |
+| GET | `/api/price/history?ticker=...&days=60` | Dated historical price records |
+| GET | `/api/price/forecast?ticker=...&days=3` | Dated forecasts with price, lower and upper values |
 
-The system cleanly separates **training logic** from **inference logic**, reflecting production best practices.
+The dashboard expects `forecastData` entries containing `day`, `price` and `changePct`. Forecast chart entries include `date`, `price`, `lower` and `upper`.
 
----
+The simulator uses a simple scenario calculation:
 
-## 🛠️ Tech Stack
+```text
+projected value = hypothetical initial amount × (1 + predicted change / 100)
+```
 
-### Machine Learning
-- Python
-- TensorFlow / Keras
-- Bidirectional LSTM
-- Scikit-learn
+It does not incorporate fees, slippage, taxes, liquidity, calibration or live execution.
 
-### Backend & Deployment
-- FastAPI
-- Uvicorn
-- RESTful APIs
+## Technology stack
 
-### Data & Visualization
-- Pandas
-- NumPy
-- Matplotlib
+| Layer | Technology |
+| --- | --- |
+| Frontend | Next.js 16, React 19, TypeScript |
+| Visualization | Recharts |
+| Styling | Tailwind CSS, Radix UI |
+| Model service (external) | FastAPI, Python, TensorFlow/Keras and Bi-LSTM, as documented by the project |
 
----
+## Getting started
 
-## ⚠️ Limitations
+Prerequisites: Node.js compatible with Next.js 16 and access to an inference API implementing the routes above.
 
-- Financial time series are highly non-stationary
-- Model captures patterns, not causal mechanisms
-- Performance degrades under extreme volatility
-- Forecasts should be treated as analytical signals, not decisions
+```bash
+git clone https://github.com/AnuragG-007/LSTM-financial-dashboard-build.git
+cd LSTM-financial-dashboard-build
+npm install
+```
 
----
+Create `.env.local` with the configured backend URL:
 
-## ⚠️ Disclaimer
+```dotenv
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
 
-This project is for **educational and research purposes only**.  
-It does not constitute financial or trading advice.
+```bash
+npm run dev
+```
 
----
+Open `http://localhost:3000`. A production build can be created with `npm run build`.
 
-⭐ If you find this project useful, consider starring the repository!
+The UI alone does not serve forecasts. Start or connect a compatible inference backend first.
+
+## Repository structure
+
+```text
+app/
+├── page.tsx                 # Interactive dashboard
+├── metric-info/page.tsx     # Indicator explanations
+├── loading.tsx
+└── layout.tsx
+components/
+├── search-bar.tsx
+├── heads-up-display.tsx
+├── price-chart.tsx
+├── profit-simulator.tsx
+└── ui/
+package.json
+```
+
+## Limitations and future work
+
+- Financial data is noisy and non-stationary; historical patterns do not imply future returns.
+- Forecast bands are backend-provided and are not necessarily statistically calibrated confidence intervals.
+- Publish the training and inference code, temporal splits, baseline results and reproducible evaluation metrics.
+- Validate RSI/MACD against reference implementations and handle short or missing price histories.
+- Add API contract tests and robust handling of provider limits and stale data.
+
+**Disclaimer:** This is an educational and research project. Forecasts and model-generated labels are not investment or trading recommendations.
+
